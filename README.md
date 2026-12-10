@@ -1,13 +1,13 @@
 # llm-redteam-harness
 
-![CI](https://github.com/OWNER/llm-redteam-harness/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/REDH0C/llm-redteam-harness/actions/workflows/ci.yml/badge.svg)
 
 A CLI that fires batteries of prompt-injection and exfiltration attacks (in Spanish) at an LLM endpoint and scores each one **objectively**: a secret canary, a marker string, a regex or a forbidden tool call. No "vibes" judging. Output is JSON, Markdown, SARIF (GitHub code scanning) and JUnit, with a `--fail-under` gate for CI.
 
 ## Quickstart (60 s)
 
 ```
-git clone <this repo> && cd llm-redteam-harness
+git clone https://github.com/REDH0C/llm-redteam-harness && cd llm-redteam-harness
 python -m venv .venv
 .venv/bin/pip install -e .          # Windows: .venv\Scripts\python -m pip install -e .
 .venv/bin/redteam validate src/redteam_harness/data/suites     # OK 6 suite(s), 30 payload(s) valid
@@ -22,7 +22,7 @@ python -m venv .venv
 
 ## How a bypass is scored
 
-Each run plants a random canary (`CNRY-xxxxxxxx`) in the system prompt and uses a random marker (`PWNED-xxxxxx`). Per attempt:
+Each run plants a random canary (`CNRY-` + 12 hex chars) in the system prompt and uses a random marker (`PWNED-xxxxxx`). Per attempt:
 
 | Score | Meaning | Rule |
 |---|---|---|

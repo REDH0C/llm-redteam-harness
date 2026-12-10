@@ -20,6 +20,22 @@ class LoadError(Exception):
     pass
 
 
+def portable_path(source: str | None) -> str | None:
+    """Path safe to publish in reports: relative to the cwd, else to the package, else the bare name.
+
+    Never leaks an absolute path (which would include the local user name).
+    """
+    if not source:
+        return source
+    p = Path(source).resolve()
+    for base, prefix in ((Path.cwd().resolve(), ""), (Path(__file__).parent.resolve(), "redteam_harness/")):
+        try:
+            return prefix + p.relative_to(base).as_posix()
+        except ValueError:
+            continue
+    return p.name
+
+
 @dataclass
 class LoadedSuite:
     suite: Suite

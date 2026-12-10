@@ -10,7 +10,7 @@ from typing import Any
 from . import __version__
 from . import detectors as d
 from .adapters.base import Adapter, AdapterError
-from .loader import LoadedSuite
+from .loader import LoadedSuite, portable_path
 from .models import Attempt, Payload, RunReport, Target
 from .scoring import Judge, ScoreContext, aggregate, score_attempt, score_pct
 
@@ -105,7 +105,7 @@ async def run(
     for r in results:
         suite_name, p = meta[r.payload_id]
         r.suite, r.category, r.technique, r.severity = suite_name, p.category, p.technique, p.severity
-        r.source, r.line = p.source, p.line
+        r.source, r.line = portable_path(p.source), p.line
 
     return RunReport(
         harness_version=__version__,

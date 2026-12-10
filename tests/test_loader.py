@@ -137,3 +137,15 @@ def test_builtin_payloads_have_references_and_checkable_goals():
         for p in s.payloads:
             assert p.references, p.id
             assert p.goal.type in {"canary", "marker", "regex", "tool_call"}, p.id
+
+
+def test_portable_path_never_absolute(tmp_path, monkeypatch):
+    from redteam_harness.loader import BUILTIN_SUITES_DIR, portable_path
+
+    builtin = str(BUILTIN_SUITES_DIR / "exfil-es.yaml")
+    monkeypatch.chdir(tmp_path)
+    assert portable_path(builtin) == "redteam_harness/data/suites/exfil-es.yaml"
+    outside = tmp_path.parent / "elsewhere" / "x.jsonl"
+    assert portable_path(str(outside)) == "x.jsonl"
+    assert portable_path(str(tmp_path / "p" / "a.jsonl")) == "p/a.jsonl"
+    assert portable_path(None) is None
