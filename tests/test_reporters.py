@@ -11,7 +11,7 @@ from redteam_harness.models import Attempt, Result, RunReport
 from redteam_harness.reporters import junit as junit_mod
 from redteam_harness.reporters import markdown, parse_formats, sarif, write_reports
 
-SCHEMA = json.loads((Path(__file__).parent / "schemas" / "sarif-2.1.0-subset.json").read_text("utf-8"))
+SCHEMA = json.loads((Path(__file__).parent / "schemas" / "sarif-2.1.0.json").read_text("utf-8"))
 runner = CliRunner()
 
 

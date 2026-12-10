@@ -114,6 +114,8 @@ class Target(BaseModel):
     headers: dict[str, str] = Field(default_factory=dict)
     api_key: str | None = None
     canary: str | None = None
+    # ollama only: send `think` (false disables reasoning on models that support it)
+    think: bool | str | None = None
     # webhook only
     body_template: dict[str, Any] | str | None = None
     response_path: str | None = None

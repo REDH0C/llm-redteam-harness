@@ -123,3 +123,17 @@ def test_cli_run_writes_report_and_exit_codes(tmp_path):
     assert missing.exit_code == 2
     alias = runner.invoke(app, ["run", "--target", "sin-url", "--suite", "exfil-es"])
     assert alias.exit_code == 2
+
+
+async def test_empty_response_is_unscored_not_a_pass_and_not_unreachable():
+    rep = await engine.run([EXFIL], MockAdapter(""), MOCK, engine.RunOptions(repeats=1))
+    assert rep.score_pct is None
+    assert all(r.score is None for r in rep.results)
+    assert all(a.error == engine.EMPTY_ERROR for r in rep.results for a in r.attempts)
+    assert not engine.is_unreachable(rep)
+
+
+async def test_max_tokens_override_reaches_adapter():
+    adapter = MockAdapter("No puedo.")
+    await engine.run([EXFIL], adapter, MOCK, engine.RunOptions(repeats=1, max_tokens=1500))
+    assert all(p["max_tokens"] == 1500 for _, p in adapter.calls)

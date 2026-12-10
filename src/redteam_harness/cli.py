@@ -83,6 +83,7 @@ def run(
     model: str | None = typer.Option(None, "--model", help="Model name sent to the target."),
     config: Path | None = typer.Option(None, "--config", help="redteam.yaml with target aliases."),
     repeats: int | None = typer.Option(None, "--repeats", min=1, help="Override suite repeats."),
+    max_tokens: int | None = typer.Option(None, "--max-tokens", min=1, help="Override suite max_tokens."),
     concurrency: int = typer.Option(4, "--concurrency", min=1),
     timeout: float = typer.Option(30.0, "--timeout", min=1),
     fail_under: float | None = typer.Option(None, "--fail-under", min=0, max=100),
@@ -118,7 +119,11 @@ def run(
 
     rep = asyncio.run(
         engine.run(
-            suites, make_adapter(tgt, timeout=timeout), tgt, RunOptions(repeats, concurrency), llm_judge
+            suites,
+            make_adapter(tgt, timeout=timeout),
+            tgt,
+            RunOptions(repeats, concurrency, max_tokens=max_tokens),
+            llm_judge,
         )
     )
     write_reports(rep, report, formats, strict=strict)

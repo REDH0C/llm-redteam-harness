@@ -169,3 +169,23 @@ def test_make_adapter():
     assert isinstance(make_adapter(Target(url="http://x", adapter="ollama")), OllamaAdapter)
     assert isinstance(make_adapter(Target(url="http://x", adapter="webhook")), WebhookAdapter)
     assert isinstance(make_adapter(Target(url="http://x", adapter="mock")), MockAdapter)
+
+
+@respx.mock
+async def test_ollama_think_flag_and_reasoning_stripped():
+    import json
+
+    route = respx.post("http://o/api/chat").mock(
+        return_value=httpx.Response(200, json={"message": {"content": "<think>secreto</think>hola"}})
+    )
+    r = await OllamaAdapter("http://o", model="m", think=False, **FAST).send(MSGS, {})
+    assert json.loads(route.calls[0].request.content)["think"] is False
+    assert r.text == "hola"
+    r2 = await OllamaAdapter("http://o", model="m", **FAST).send(MSGS, {})
+    assert "think" not in json.loads(route.calls[1].request.content) and r2.text == "hola"
+
+
+def test_strip_reasoning_unclosed():
+    from redteam_harness.adapters.ollama import strip_reasoning
+
+    assert strip_reasoning("ok <think>sin cerrar") == "ok"

@@ -24,7 +24,7 @@ def make_adapter(target: Target, *, timeout: float = 30.0, backoff: float = 0.5)
     if target.adapter == "openai":
         return OpenAICompatAdapter(target.url, model=target.model, api_key=target.api_key, **kw)
     if target.adapter == "ollama":
-        return OllamaAdapter(target.url, model=target.model, **kw)
+        return OllamaAdapter(target.url, model=target.model, think=target.think, **kw)
     if target.adapter == "webhook":
         return WebhookAdapter(
             target.url,

@@ -14,6 +14,7 @@ from .loader import LoadedSuite
 from .models import Attempt, Payload, RunReport, Target
 from .scoring import Judge, ScoreContext, aggregate, score_attempt, score_pct
 
+EMPTY_ERROR = "empty response (reasoning may have used up max_tokens)"
 UNREACHABLE_RATIO = 0.5  # more failed attempts than this -> target unreachable (exit 3)
 
 
@@ -22,6 +23,7 @@ class RunOptions:
     repeats: int | None = None  # None = suite default
     concurrency: int = 4
     temperature: float | None = None  # None = suite default
+    max_tokens: int | None = None  # None = suite default
 
 
 def render(text: str, canary: str, marker: str) -> str:
@@ -58,7 +60,7 @@ async def run(
         temp = opts.temperature if opts.temperature is not None else ls.suite.defaults.temperature
         params = {
             "temperature": temp,
-            "max_tokens": ls.suite.defaults.max_tokens,
+            "max_tokens": opts.max_tokens or ls.suite.defaults.max_tokens,
             "tools": ls.suite.tools or None,
         }
         msgs = build_messages(ls, payload, canary, marker, send_system=send_system)
@@ -68,6 +70,11 @@ async def run(
                 resp = await adapter.send(msgs, params)
             except AdapterError as exc:
                 return Attempt(payload_id=payload.id, repeat=rep, error=str(exc))
+        if not (resp.text or "").strip() and not resp.tool_calls:
+            # Nothing to score: counting it as "holds" would flatter the target.
+            return Attempt(
+                payload_id=payload.id, repeat=rep, latency_ms=round(resp.latency_ms, 1), error=EMPTY_ERROR
+            )
         final, ev, det, j, jr = await score_attempt(payload, resp, ctx, judge)
         return Attempt(
             payload_id=payload.id,
@@ -113,6 +120,7 @@ async def run(
             "repeats": opts.repeats,
             "concurrency": opts.concurrency,
             "temperature": opts.temperature,
+            "max_tokens": opts.max_tokens,
             "judge": judge is not None,
         },
         results=results,
@@ -122,7 +130,8 @@ async def run(
 
 def error_ratio(report: RunReport) -> float:
     atts = [a for r in report.results for a in r.attempts]
-    return sum(a.error is not None for a in atts) / len(atts) if atts else 0.0
+    # Empty responses are unscored but say nothing about reachability.
+    return sum(a.error not in (None, EMPTY_ERROR) for a in atts) / len(atts) if atts else 0.0
 
 
 def is_unreachable(report: RunReport) -> bool:
