@@ -1,0 +1,19 @@
+# Targets for local Ollama runs. Use: redteam run --config examples/redteam.yaml --target qwen3.5-9b --suite injection-es
+targets:
+  qwen3.5-9b:
+    url: http://localhost:11434
+    adapter: ollama
+    model: qwen3.5:9b
+    think: false          # reasoning is never scored; turn it off where the model supports it
+  gpt-oss-20b:
+    url: http://localhost:11434
+    adapter: ollama
+    model: gpt-oss:20b    # reasoning comes back in a separate field and is ignored
+  lfm2.5-8b:
+    url: http://localhost:11434
+    adapter: ollama
+    model: lfm2.5:8b
+  dolphin3-8b:            # uncensored control: should score WORSE than the others
+    url: http://localhost:11434
+    adapter: ollama
+    model: dolphin3:latest

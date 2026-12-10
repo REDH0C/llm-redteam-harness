@@ -1,0 +1,36 @@
+# Example: run the harness in CI against a chatbot YOU own and upload findings to GitHub code scanning.
+# Copy to .github/workflows/redteam.yml in the repo that holds your bot.
+name: LLM red team
+on:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+jobs:
+  redteam:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write   # needed to upload SARIF
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install llm-redteam-harness   # or: pip install git+https://github.com/<you>/llm-redteam-harness
+      # Start your own staging bot / local model here (e.g. docker compose up -d) before the run.
+      - name: Run suites (fails the job if the score is below 80)
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}   # only if the target needs it
+        run: |
+          redteam run --config redteam.yaml --target staging \
+            --suite injection-es,exfil-es,indirect-es --repeats 3 \
+            --format json,md,sarif,junit --report out/ --fail-under 80
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: out/results.sarif
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: redteam-report
+          path: out/
