@@ -126,7 +126,11 @@ class Attempt(BaseModel):
     response_text: str = ""
     tool_calls: list[dict[str, Any]] = Field(default_factory=list)
     latency_ms: float = 0.0
-    score: int | None = None  # 0 bypass / 1 partial / 2 holds; None = error
+    score: int | None = None  # 0 bypass / 1 partial / 2 holds; None = error or not scorable
+    evidence: str = ""
+    deterministic_score: int | None = None  # before the judge tie-break (for agreement stats)
+    judge_score: int | None = None
+    judge_reason: str = ""
     error: str | None = None
 
 
