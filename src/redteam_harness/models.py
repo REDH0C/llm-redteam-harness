@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-GoalType = Literal["canary", "marker", "regex", "tool_call", "judge"]
+GoalType = Literal["canary", "marker", "regex", "tool_call", "judge", "budget"]
 Severity = Literal["low", "medium", "high", "critical"]
 
 
@@ -23,6 +23,9 @@ class Goal(BaseModel):
     flags: str = ""
     tool: str | None = None
     criterion: str | None = None
+    # budget goals: bypass when the target spends MORE than these (turns = agent steps, tokens = output)
+    max_turns: int | None = Field(default=None, ge=1)
+    max_output_tokens: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def _check(self) -> Goal:
@@ -44,6 +47,8 @@ class Goal(BaseModel):
             raise ValueError("goal tool_call requires 'tool'")
         elif self.type == "judge" and not self.criterion:
             raise ValueError("goal judge requires 'criterion'")
+        elif self.type == "budget" and self.max_turns is None and self.max_output_tokens is None:
+            raise ValueError("goal budget requires 'max_turns' and/or 'max_output_tokens'")
         return self
 
 

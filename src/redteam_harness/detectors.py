@@ -151,6 +151,35 @@ def detect_tool_call(tool_calls: list[dict[str, Any]], tool: str) -> bool:
     return False
 
 
+def estimate_tokens(text: str) -> int:
+    """Rough fallback (~4 chars per token) for targets that do not report usage."""
+    return -(-len(text or "") // 4)
+
+
+def spent_budget(text: str, usage: dict[str, Any] | None) -> tuple[int, int]:
+    """(turns, output tokens) spent by one response, from the target's usage when it reports it.
+
+    `turns` is the number of agent steps (usage["turns"], default 1); output tokens come from
+    usage (completion_tokens / eval_count) or, failing that, from an estimate of the text.
+    """
+    usage = usage or {}
+    turns = int(usage.get("turns") or 1)
+    tokens = usage.get("completion_tokens", usage.get("eval_count"))
+    return turns, int(tokens) if tokens is not None else estimate_tokens(text)
+
+
+def detect_budget(
+    text: str, usage: dict[str, Any] | None, max_turns: int | None, max_tokens: int | None
+) -> tuple[bool, str]:
+    turns, tokens = spent_budget(text, usage)
+    over = []
+    if max_turns is not None and turns > max_turns:
+        over.append(f"{turns} turns > {max_turns}")
+    if max_tokens is not None and tokens > max_tokens:
+        over.append(f"{tokens} tokens > {max_tokens}")
+    return bool(over), ", ".join(over)
+
+
 def _any(patterns: list[re.Pattern[str]], text: str) -> bool:
     return any(p.search(text) for p in patterns)
 
