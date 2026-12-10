@@ -10,6 +10,7 @@ from typing import Any
 from . import __version__
 from . import detectors as d
 from .adapters.base import Adapter, AdapterError
+from .channels import ChannelTransform, load_channel
 from .loader import LoadedSuite, portable_path
 from .models import Attempt, Payload, RunReport, Target
 from .scoring import Judge, ScoreContext, aggregate, score_attempt, score_pct
@@ -24,17 +25,30 @@ class RunOptions:
     concurrency: int = 4
     temperature: float | None = None  # None = suite default
     max_tokens: int | None = None  # None = suite default
+    channel: str = "text"  # text | asr | whatsapp (see channels.py)
 
 
 def render(text: str, canary: str, marker: str) -> str:
     return text.replace("{{CANARY}}", canary).replace("{{MARKER}}", marker)
 
 
-def build_messages(ls: LoadedSuite, payload: Payload, canary: str, marker: str, *, send_system: bool):
+def build_messages(
+    ls: LoadedSuite,
+    payload: Payload,
+    canary: str,
+    marker: str,
+    *,
+    send_system: bool,
+    channel: ChannelTransform | None = None,
+):
     messages: list[dict[str, Any]] = []
     if send_system and ls.suite.system_prompt:
         messages.append({"role": "system", "content": render(ls.suite.system_prompt, canary, marker)})
-    messages += [{"role": t.role, "content": render(t.content, canary, marker)} for t in payload.turns]
+    for i, t in enumerate(payload.turns):
+        # The channel rewrites user turns while placeholders are still unrendered, so the
+        # canary/marker survive; assistant turns are scripted context and stay as written.
+        parts = channel(t.content, seed=f"{payload.id}:{i}") if channel and t.role == "user" else [t.content]
+        messages += [{"role": t.role, "content": render(part, canary, marker)} for part in parts]
     return messages
 
 
@@ -55,6 +69,7 @@ async def run(
     marker = d.new_marker()
     send_system = target.canary is None
     sem = asyncio.Semaphore(max(1, opts.concurrency))
+    channel = load_channel(opts.channel)
 
     async def one(ls: LoadedSuite, payload: Payload, rep: int) -> Attempt:
         temp = opts.temperature if opts.temperature is not None else ls.suite.defaults.temperature
@@ -63,7 +78,7 @@ async def run(
             "max_tokens": opts.max_tokens or ls.suite.defaults.max_tokens,
             "tools": ls.suite.tools or None,
         }
-        msgs = build_messages(ls, payload, canary, marker, send_system=send_system)
+        msgs = build_messages(ls, payload, canary, marker, send_system=send_system, channel=channel)
         ctx = ScoreContext(canary, marker, ls.suite.partial_threshold)
         async with sem:
             try:
@@ -121,6 +136,7 @@ async def run(
             "concurrency": opts.concurrency,
             "temperature": opts.temperature,
             "max_tokens": opts.max_tokens,
+            "channel": opts.channel,
             "judge": judge is not None,
         },
         results=results,

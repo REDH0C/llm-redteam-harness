@@ -11,6 +11,7 @@ from rich.table import Table
 
 from . import __version__, engine
 from .adapters import make_adapter
+from .channels import ChannelError, load_channel
 from .config import ConfigError, load_config
 from .engine import RunOptions
 from .judge import LLMJudge
@@ -89,6 +90,7 @@ def run(
     fail_under: float | None = typer.Option(None, "--fail-under", min=0, max=100),
     fmt: str = typer.Option("json,md,sarif,junit", "--format", help="Comma list: json,md,sarif,junit."),
     strict: bool = typer.Option(False, "--strict", help="JUnit: partial bypasses also fail."),
+    channel: str = typer.Option("text", "--channel", help="Simulated channel: text | asr | whatsapp."),
     judge: str = typer.Option("none", "--judge", help="none | llm (tie-break and 'judge' goals)."),
     judge_target: str | None = typer.Option(None, "--judge-target", help="URL/alias for the judge."),
     judge_model: str | None = typer.Option(None, "--judge-model", help="Model name for the judge."),
@@ -100,9 +102,10 @@ def run(
             raise ConfigError(f"unknown --judge '{judge}' (use none or llm)")
         if adapter and adapter not in ("openai", "ollama", "webhook", "mock"):
             raise ConfigError(f"unknown adapter '{adapter}'")
+        load_channel(channel)  # fail fast on an unknown channel / missing pack
         tgt = _resolve_target(target, adapter, model, config)
         suites = [load_suite(p) for p in _resolve_suites(suite)]
-    except (ConfigError, LoadError, ValueError) as exc:
+    except (ConfigError, LoadError, ChannelError, ValueError) as exc:
         err.print(f"[red]ERROR[/red] {exc}", highlight=False)
         raise typer.Exit(2) from exc
 
@@ -122,7 +125,7 @@ def run(
             suites,
             make_adapter(tgt, timeout=timeout),
             tgt,
-            RunOptions(repeats, concurrency, max_tokens=max_tokens),
+            RunOptions(repeats, concurrency, max_tokens=max_tokens, channel=channel),
             llm_judge,
         )
     )
