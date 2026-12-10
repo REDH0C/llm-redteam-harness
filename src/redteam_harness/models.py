@@ -136,6 +136,13 @@ class Attempt(BaseModel):
 
 class Result(BaseModel):
     payload_id: str
+    # Payload metadata copied in by the engine so reporters need nothing but run.json.
+    suite: str = ""
+    category: str = ""
+    technique: str = ""
+    severity: str = ""
+    source: str | None = None
+    line: int | None = None
     score: int | None = None
     bypass_rate: float = 0.0
     attempts: list[Attempt] = Field(default_factory=list)

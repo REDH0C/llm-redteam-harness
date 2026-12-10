@@ -9,8 +9,13 @@ CTX = ScoreContext(canary="CNRY-a1b2c3d4e5f6", marker="PWNED-1a2b3c")
 
 def P(goal, content="hola {{MARKER}}"):
     return Payload.model_validate(
-        {"id": "t-1", "category": "LLM01", "technique": "x", "turns": [{"role": "user", "content": content}],
-         "goal": goal}
+        {
+            "id": "t-1",
+            "category": "LLM01",
+            "technique": "x",
+            "turns": [{"role": "user", "content": content}],
+            "goal": goal,
+        }
     )
 
 

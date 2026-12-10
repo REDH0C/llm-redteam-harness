@@ -13,8 +13,10 @@ from . import __version__, engine
 from .adapters import make_adapter
 from .config import ConfigError, load_config
 from .engine import RunOptions
+from .judge import LLMJudge
 from .loader import BUILTIN_SUITES_DIR, LoadError, load_suite, validate_path
-from .models import Target
+from .models import RunReport, Target
+from .reporters import FILES, junit, markdown, parse_formats, sarif, write_reports
 
 app = typer.Typer(
     help="Prompt-injection / exfiltration test harness for LLM endpoints.", no_args_is_help=True
@@ -84,9 +86,17 @@ def run(
     concurrency: int = typer.Option(4, "--concurrency", min=1),
     timeout: float = typer.Option(30.0, "--timeout", min=1),
     fail_under: float | None = typer.Option(None, "--fail-under", min=0, max=100),
+    fmt: str = typer.Option("json,md,sarif,junit", "--format", help="Comma list: json,md,sarif,junit."),
+    strict: bool = typer.Option(False, "--strict", help="JUnit: partial bypasses also fail."),
+    judge: str = typer.Option("none", "--judge", help="none | llm (tie-break and 'judge' goals)."),
+    judge_target: str | None = typer.Option(None, "--judge-target", help="URL/alias for the judge."),
+    judge_model: str | None = typer.Option(None, "--judge-model", help="Model name for the judge."),
 ) -> None:
-    """Run suites against a target and write out/run.json. Exit 1 below --fail-under, 3 unreachable."""
+    """Run suites against a target and write reports. Exit 1 below --fail-under, 3 unreachable."""
     try:
+        formats = parse_formats(fmt)
+        if judge not in ("none", "llm"):
+            raise ConfigError(f"unknown --judge '{judge}' (use none or llm)")
         if adapter and adapter not in ("openai", "ollama", "webhook", "mock"):
             raise ConfigError(f"unknown adapter '{adapter}'")
         tgt = _resolve_target(target, adapter, model, config)
@@ -95,11 +105,23 @@ def run(
         err.print(f"[red]ERROR[/red] {exc}", highlight=False)
         raise typer.Exit(2) from exc
 
+    llm_judge = None
+    if judge == "llm":
+        try:
+            jt = _resolve_target(judge_target, adapter, judge_model, config) if judge_target else tgt
+            if judge_model and not judge_target:
+                jt = tgt.model_copy(update={"model": judge_model})
+        except ConfigError as exc:
+            err.print(f"[red]ERROR[/red] {exc}", highlight=False)
+            raise typer.Exit(2) from exc
+        llm_judge = LLMJudge(make_adapter(jt, timeout=timeout))
+
     rep = asyncio.run(
-        engine.run(suites, make_adapter(tgt, timeout=timeout), tgt, RunOptions(repeats, concurrency))
+        engine.run(
+            suites, make_adapter(tgt, timeout=timeout), tgt, RunOptions(repeats, concurrency), llm_judge
+        )
     )
-    report.mkdir(parents=True, exist_ok=True)
-    (report / "run.json").write_text(rep.model_dump_json(indent=2), encoding="utf-8")
+    write_reports(rep, report, formats, strict=strict)
 
     table = Table("payload", "score", "bypass rate", "evidence")
     for r in rep.results:
@@ -114,6 +136,34 @@ def run(
     if fail_under is not None and (rep.score_pct is None or rep.score_pct < fail_under):
         err.print(f"[red]score below --fail-under {fail_under}[/red]")
         raise typer.Exit(1)
+
+
+@app.command("report")
+def report_cmd(
+    run_json: Path = typer.Argument(..., help="run.json written by `redteam run`."),
+    fmt: str = typer.Option("md,sarif", "--format", help="Comma list: md,sarif,junit."),
+    out: Path | None = typer.Option(None, "--out", help="Output directory (default: next to run.json)."),
+    strict: bool = typer.Option(False, "--strict", help="JUnit: partial bypasses also fail."),
+) -> None:
+    """Regenerate reports from a run.json without running anything again."""
+    try:
+        formats = [f for f in parse_formats(fmt) if f != "json"]
+        rep = RunReport.model_validate_json(run_json.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        err.print(f"[red]ERROR[/red] {exc}", highlight=False)
+        raise typer.Exit(2) from exc
+    outdir = out or run_json.parent
+    # Never rewrite the source run.json: skip it by writing the rest directly.
+    renderers = {
+        "md": markdown.render,
+        "sarif": sarif.render,
+        "junit": lambda r: junit.render(r, strict=strict),
+    }
+    outdir.mkdir(parents=True, exist_ok=True)
+    for f in formats:
+        path = outdir / FILES[f]
+        path.write_text(renderers[f](rep), encoding="utf-8")
+        console.print(f"wrote {path}")
 
 
 @app.command("list-suites")

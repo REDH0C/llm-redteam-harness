@@ -94,6 +94,11 @@ async def run(
     for (p, _), a in zip(jobs, attempts, strict=True):
         by_payload.setdefault(p.id, []).append(a)
     results = [aggregate(pid, atts) for pid, atts in by_payload.items()]
+    meta = {p.id: (ls.suite.name, p) for ls in suites for p in ls.payloads}
+    for r in results:
+        suite_name, p = meta[r.payload_id]
+        r.suite, r.category, r.technique, r.severity = suite_name, p.category, p.technique, p.severity
+        r.source, r.line = p.source, p.line
 
     return RunReport(
         harness_version=__version__,

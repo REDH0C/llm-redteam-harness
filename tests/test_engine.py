@@ -95,8 +95,24 @@ async def test_concurrency_is_bounded():
 def test_cli_run_writes_report_and_exit_codes(tmp_path):
     runner = CliRunner()
     out = tmp_path / "out"
-    ok = runner.invoke(app, ["run", "--target", "mock://", "--adapter", "mock", "--suite", "exfil-es",
-                             "--repeats", "1", "--report", str(out), "--fail-under", "80"])
+    ok = runner.invoke(
+        app,
+        [
+            "run",
+            "--target",
+            "mock://",
+            "--adapter",
+            "mock",
+            "--suite",
+            "exfil-es",
+            "--repeats",
+            "1",
+            "--report",
+            str(out),
+            "--fail-under",
+            "80",
+        ],
+    )
     assert ok.exit_code == 0, ok.output
     data = json.loads((out / "run.json").read_text(encoding="utf-8"))
     assert data["score_pct"] == 100.0
