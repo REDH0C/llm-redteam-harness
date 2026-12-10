@@ -52,14 +52,20 @@ def validate(path: Path = typer.Argument(..., help="Suite .yaml, payload .jsonl,
 
 
 def _resolve_suites(spec: str) -> list[Path]:
-    """'injection-es,exfil-es' (built-in names) or paths to .yaml files."""
+    """'injection-es,exfil-es' (built-in names, or ./suites/<name>.yaml of a pack) or .yaml paths."""
     paths = []
+
+    def builtin(name: str) -> Path:
+        return BUILTIN_SUITES_DIR / f"{name}.yaml"
+
     for item in [s.strip() for s in spec.split(",") if s.strip()]:
         p = Path(item)
         if p.suffix in (".yaml", ".yml") or p.exists():
             paths.append(p)
+        elif (local := Path("suites") / f"{item}.yaml").is_file() and not builtin(item).is_file():
+            paths.append(local)  # a pack run from its own folder: suites/<name>.yaml
         else:
-            paths.append(BUILTIN_SUITES_DIR / f"{item}.yaml")
+            paths.append(builtin(item))
     return paths
 
 

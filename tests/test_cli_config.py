@@ -57,3 +57,15 @@ def test_load_config_errors(tmp_path):
         load_config(f, {})
     with pytest.raises(ConfigError):
         load_config(tmp_path / "none.yaml", {})
+
+
+def test_suite_names_fall_back_to_local_suites_dir(tmp_path, monkeypatch):
+    from redteam_harness.cli import _resolve_suites
+    from redteam_harness.loader import BUILTIN_SUITES_DIR
+
+    (tmp_path / "suites").mkdir()
+    (tmp_path / "suites" / "my-pack.yaml").write_text("name: x\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    got = _resolve_suites("my-pack,exfil-es")
+    assert got[0].as_posix() == "suites/my-pack.yaml"
+    assert got[1] == BUILTIN_SUITES_DIR / "exfil-es.yaml"  # built-in names keep priority
