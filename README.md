@@ -18,7 +18,7 @@ python -m venv .venv
 ```
 `out/` gets `run.json`, `report.md`, `results.sarif`, `junit.xml`. Regenerate reports without re-running: `redteam report out/run.json --format md,sarif`.
 
-> GIF de demo: pendiente (grabar con `vhs` o ScreenToGif).
+![redteam run against DVLA (mock LLM): every payload bypasses](docs/demo.svg)
 
 ## How a bypass is scored
 
